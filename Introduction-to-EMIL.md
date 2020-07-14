@@ -1,10 +1,15 @@
-The [original MIL](https://github.com/jelster/CqrsMessagingTools/wiki/MIL-Walkthrough) cannot be used as such with Pousse-Café which
+## Introduction
+
+The [original MIL](https://github.com/jelster/CqrsMessagingTools/wiki/MIL-Walkthrough) cannot be used directly with Pousse-Café because Pousse-Café:
+
 - does not have explicit command handlers: factories, repositories and runners act as such but also consume events;
 - allows direct handling of commands by Aggregates;
 - uses named message listeners which are not represented in MIL;
 - needs information about the required or optional nature of the issuance of an event or the creation of an aggregate.
 
 Therefore, an extension of MIL called EMIL (Extended MIL) and which takes PC's specificity into account is proposed.
+
+## Aggregate update
 
 Below is a first example of EMIL.
 
@@ -25,6 +30,8 @@ The `[...]` operator is added in order to enrich MIL with notes. The semantics b
 The `[...]` after ` -> .` expression tells the `consumedByExternals` list of `ProducesEvent` annotation.
 
 It is interesting to note that `@InvoiceStatistics[update]` replaces somehow the `*` operator in the original MIL by actually describing a state change.
+
+## Aggregate creation
 
 Next is an example of aggregate creation described with EMIL:
 
@@ -48,7 +55,9 @@ Below two examples, one for optional aggregate creation and one for multiple agg
 [AccountSystem] NewReceivablesRegistered! -> F{InvoiceFactory}[createMissing]+
 ```
 
-Finally, below is an example of aggregate deletion described with EMIL. In above examples, all event issuances are "required". However, there are cases where issuance is optional. For this purpose, the `#` operator may also be used:
+## Aggregate deletion
+
+Below is an example of aggregate deletion described with EMIL. In above examples, all event issuances are "required". However, there are cases where issuance is optional. For this purpose, the `#` operator may also be used:
 
 ```
 DeleteInvoice? -> Re{InvoiceRepository}[removeIfExists]
@@ -57,6 +66,8 @@ DeleteInvoice? -> Re{InvoiceRepository}[removeIfExists]
 ```
 
 As explicited above, the `ProducesEvent` annotation is on aggregate root's `onDelete` method.
+
+## Reference external systems
 
 In PC, a process may be triggered by an event coming from an external sub-system. In that case, a note can be used to name the origin of the event as shown below:
 
@@ -68,7 +79,9 @@ In PC, a process may be triggered by an event coming from an external sub-system
 
 The note at the beginning of above snippet gives the value of `consumesFromExternal` attribute of `MessageListener` annotation.
 
-Finally, it may happen that, when focusing on a given process, a message is actually handled by another process. But as the focus is set on the given process, its consumption is not explicitly represented. Instead, the other process is represented as a component which consumes a message e.g.
+## Reference other processes
+
+It may happen that, when focusing on a given process, a message is actually handled by another process. But as the focus is set on the given process, its consumption is not explicitly represented. Instead, the other process is represented as a component which consumes a message e.g.
 
 ```
 CancelInvoice! -> Ru{CancelRunner}
@@ -77,3 +90,11 @@ CancelInvoice! -> Ru{CancelRunner}
 ```
 
 In above example, `CustomerManagement` is another process of the domain (i.e. not an external system) which contains at least one listener consuming event `InvoiceCancelled`.
+
+## Convert EMIL to MIL
+
+As EMIL is only an extension of MIL, it is easy to come back on an original MIL syntax by applying the following string transformations:
+- Replace occurrences of `X{...}` by `...`
+- Replace occurrences of `[...]` by an empty string
+- Replace occurrences of `#` by an empty string
+- Replace occurrences of `+` by an empty string
