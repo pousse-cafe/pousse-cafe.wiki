@@ -9,57 +9,71 @@ Therefore, an extension of MIL called EMIL (Extended MIL) and which takes PC's s
 Below is a first example of EMIL.
 
 ```
-SendCustomerInvoice? -> SendRunner
+SendCustomerInvoice? -> Ru{SendRunner}
 	@Invoice[send]:
 	    :CustomerInvoiceSent! -> . [Communication]
 	    :InvoiceAged! ->
 	        @InvoiceStatistics[update]
 ```
 
-The `[string]` operator is added in order to enrich MIL with the possibility of naming things. Removing all `[string]` parts from a EMIL code gives regular MIL (at least in terms of syntax).
+`X{...}` is an operator used to qualify a name. In above example, the `Ru` prefix tells that `SendRunner` is a runner. The other supported prefixes are `Re` for repositories, `F` for factories and `P` for processes (see examples below).
+
+The `[...]` operator is added in order to enrich MIL with notes. The semantics behind notes depends on the context.
 
 `@Invoice[send]` represents message listener `send` of Invoice's aggregate root. As there is a single message listener per message per aggregate root, this information could actually be optional, but it is useful to tell how the aggregate's state is altered by the consumption of the message if the message listener name is "intention revealing" enough.
 
-The `[...]` after ` -> .` expression enables providing the `consumedByExternals` list of `ProducesEvent` annotation.
+The `[...]` after ` -> .` expression tells the `consumedByExternals` list of `ProducesEvent` annotation.
 
 It is interesting to note that `@InvoiceStatistics[update]` replaces somehow the `*` operator in the original MIL by actually describing a state change.
 
 Next is an example of aggregate creation described with EMIL:
 
 ```
-CreateInvoice? -> InvoiceFactory[createNew]
-InvoiceCreated! -> . [CommunicationSystem]
+CreateInvoice? -> F{InvoiceFactory}[createNew]
+    @Invoice[onAdd]:
+        :InvoiceCreated! -> . [CommunicationSystem]
 ```
 
-The `ProducesEvent` annotation will go on aggregate root's `onAdd` method.
+As explicited above, the `ProducesEvent` annotation is on aggregate root's `onAdd` method.
 
-Above aggregate creations is "required" i.e. it will unconditionally be executed. However, there are cases where creation is optional (e.g. if the aggregate already exists). For this purpose, the operators `#` is introduced. `#` tells that a creation is optional. At the same time, there are situations where several aggregates may be created. The operator `{}` tells that 0 to N instances of an aggregate may be created.
+Above aggregate creations is "required" i.e. it will unconditionally be executed. However, there are cases where creation is optional (e.g. if the aggregate already exists). For this purpose, cardinality operators are introduced. `#` tells that a creation is optional (i.e. the set of created aggregates contains one or no elements). At the same time, there are situations where several aggregates may be created. The operator `+` tells that 0 to N instances of an aggregate may be created.
 
 Below two examples, one for optional aggregate creation and one for multiple aggregates creation:
 
 ```
-[AccountSystem] NewReceivableRegistered! -> #InvoiceFactory[createIfNotAlreadyPresent]
+[AccountSystem] NewReceivableRegistered! -> F{InvoiceFactory}[createIfNotAlreadyPresent]#
 ```
 
 ```
-[AccountSystem] NewReceivablesRegistered! -> {}InvoiceFactory[createMissing]
+[AccountSystem] NewReceivablesRegistered! -> F{InvoiceFactory}[createMissing]+
 ```
 
-Finally, below is an example of aggregate deletion described with EMIL. In above examples, all event issuances are "required". However, there are cases where issuance is optional. For this purpose, the operator `#` is used as follows:
+Finally, below is an example of aggregate deletion described with EMIL. In above examples, all event issuances are "required". However, there are cases where issuance is optional. For this purpose, the `#` operator may also be used:
 
 ```
-DeleteInvoice? -> InvoiceRepository[removeIfExists]
-#InvoiceDeleted! -> . [CommunicationSystem]
+DeleteInvoice? -> Re{InvoiceRepository}[removeIfExists]
+    @Invoice[onDelete]:
+        :InvoiceDeleted!# -> . [CommunicationSystem]
 ```
 
-The `ProducesEvent` annotation will go on aggregate root's `onDelete` method.
+As explicited above, the `ProducesEvent` annotation is on aggregate root's `onDelete` method.
 
-In PC, a process may be triggered by an event coming from an domain-external sub-system. In that case, the `[string]` operator can be used to name the origin of the event as shown below:
+In PC, a process may be triggered by an event coming from an external sub-system. In that case, a note can be used to name the origin of the event as shown below:
 
 ```
-[AccountingSystem] ReceivableOverdue! -> MarkOverdueRunner
+[AccountingSystem] ReceivableOverdue! -> Ru{MarkOverdueRunner}
 	@Invoice[markOverdue]:
  	    :InvoiceMarkedOverdue! -> . [CommunicationSystem]
 ```
 
-The `[string]` at the beginning of above snippet gives the value of `consumesFromExternal` attribute of MessageListener annotation.
+The note at the beginning of above snippet gives the value of `consumesFromExternal` attribute of `MessageListener` annotation.
+
+Finally, it may happen that, when focusing on a given process, a message is actually handled by another process. But as the focus is set on the given process, its consumption is not explicitly represented. Instead, the other process is represented as a component which consumes a message e.g.
+
+```
+CancelInvoice! -> Ru{CancelRunner}
+	@Invoice[cancel]:
+ 	    :InvoiceCancelled! -> P{CustomerManagement}
+```
+
+In above example, `CustomerManagement` is another process of the domain (i.e. not an external system) which contains at least one listener consuming event `InvoiceCancelled`.
