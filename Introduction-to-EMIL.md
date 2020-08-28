@@ -14,12 +14,16 @@ Therefore, an extension of MIL called EMIL (Extended MIL) and which takes PC's s
 Below is a first example of EMIL.
 
 ```
+process InvoiceManagement
+
 SendCustomerInvoice? -> Ru{SendRunner}
 	@Invoice[send]:
 	    :CustomerInvoiceSent! -> . [Communication]
 	    :InvoiceAged! ->
 	        @InvoiceStatistics[update]
 ```
+
+`process X` statement tells the name of the process being described. If there is not focus on a particular process, `*` can be used instead (i.e. all processes are described).
 
 `X{...}` is an operator used to qualify a name. In above example, the `Ru` prefix tells that `SendRunner` is a runner. The other supported prefixes are `Re` for repositories, `F` for factories and `P` for processes (see examples below).
 
@@ -72,12 +76,12 @@ As explicited above, the `ProducesEvent` annotation is on aggregate root's `onDe
 In PC, a process may be triggered by an event coming from an external sub-system. In that case, a note can be used to name the origin of the event as shown below:
 
 ```
-[AccountingSystem] ReceivableOverdue! -> Ru{MarkOverdueRunner}
+ReceivableOverdue! [AccountingSystem] -> Ru{MarkOverdueRunner}
 	@Invoice[markOverdue]:
  	    :InvoiceMarkedOverdue! -> . [CommunicationSystem]
 ```
 
-The note at the beginning of above snippet gives the value of `consumesFromExternal` attribute of `MessageListener` annotation.
+The note after the top event being consumed gives the value of `consumesFromExternal` attribute of `MessageListener` annotation.
 
 ## Reference other processes
 
