@@ -23,7 +23,7 @@ SendCustomerInvoice? -> Ru{SendRunner}
 	        @InvoiceStatistics[update]
 ```
 
-`process X` statement tells the name of the process being described. If there is not focus on a particular process, `*` can be used instead (i.e. all processes are described).
+`process X` statement tells the name of the process being described. If there is not focus on a particular process, `*` can be used instead (i.e. all processes are described). In the following, EMIL snippets will be shown so this statement will be ignored. It is however mandatory in full EMIL descriptions.
 
 `X{...}` is an operator used to qualify a name. In above example, the `Ru` prefix tells that `SendRunner` is a runner. The other supported prefixes are `Re` for repositories, `F` for factories and `P` for processes (see examples below).
 
