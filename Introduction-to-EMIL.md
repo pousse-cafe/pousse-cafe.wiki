@@ -7,7 +7,9 @@ The [original MIL](https://github.com/jelster/CqrsMessagingTools/wiki/MIL-Walkth
 - uses named message listeners which are not represented in MIL;
 - needs information about the required or optional nature of the issuance of an event or the creation of an aggregate.
 
-Therefore, an extension of MIL called EMIL (Extended MIL) and which takes PC's specificity into account is proposed.
+In addition to above items, it is desirable that complex processing chains can be represented in a structured way in order to enable a quick overview of the process as a whole. Therefore, it should be possible to represent the fact that an event is consumed by an aggregate root and in turn triggers the issuance of another which is itself consumed by a factory in order create a new aggregate etc. Unfortunately, MIL, while not preventing this explicitly, does not enable it in an unambiguous way unless you take indentation as a way of detecting the nesting of events issuance.
+
+Therefore, an extension of MIL called EMIL (Extended MIL) and which takes PC's specificity into account as well as a need to represent complex processes in a structured way is proposed.
 
 ## Aggregate update
 
@@ -21,19 +23,22 @@ SendCustomerInvoice? -> Ru{SendRunner}
 	    :CustomerInvoiceSent! -> . [Communication]
 	    :InvoiceAged! ->
 	        @InvoiceStatistics[update]
+            :.
 ```
 
 `process X` statement tells the name of the process being described. If there is not focus on a particular process, `*` can be used instead (i.e. all processes are described). In the following, EMIL snippets will be shown so this statement will be ignored. It is however mandatory in full EMIL descriptions.
 
 `X{...}` is an operator used to qualify a name. In above example, the `Ru` prefix tells that `SendRunner` is a runner. The other supported prefixes are `Re` for repositories, `F` for factories and `P` for processes (see examples below).
 
-The `[...]` operator is added in order to enrich MIL with notes. The semantics behind notes depends on the context.
+The `[...]` operator is added in order to enrich MIL with notes. The semantics behind notes depend on the context (see below for more details).
 
 `@Invoice[send]` represents message listener `send` of Invoice's aggregate root. As there is a single message listener per message per aggregate root, this information could actually be optional, but it is useful to tell how the aggregate's state is altered by the consumption of the message if the message listener name is "intention revealing" enough.
 
 The `[...]` after ` -> .` expression tells the `consumedByExternals` list of `ProducesEvent` annotation.
 
 It is interesting to note that `@InvoiceStatistics[update]` replaces somehow the `*` operator in the original MIL by actually describing a state change.
+
+The `:.` token represents the end of a list of issued events.
 
 ## Aggregate creation
 
@@ -43,6 +48,7 @@ Next is an example of aggregate creation described with EMIL:
 CreateInvoice? -> F{InvoiceFactory}[createNew]
     @Invoice[onAdd]:
         :InvoiceCreated! -> . [CommunicationSystem]
+        :.
 ```
 
 As explicited above, the `ProducesEvent` annotation is on aggregate root's `onAdd` method.
@@ -67,6 +73,7 @@ Below is an example of aggregate deletion described with EMIL. In above examples
 DeleteInvoice? -> Re{InvoiceRepository}[removeIfExists]
     @Invoice[onDelete]:
         :InvoiceDeleted!# -> . [CommunicationSystem]
+        :.
 ```
 
 As explicited above, the `ProducesEvent` annotation is on aggregate root's `onDelete` method.
@@ -79,6 +86,7 @@ In PC, a process may be triggered by an event coming from an external sub-system
 ReceivableOverdue! [AccountingSystem] -> Ru{MarkOverdueRunner}
 	@Invoice[markOverdue]:
  	    :InvoiceMarkedOverdue! -> . [CommunicationSystem]
+            :.
 ```
 
 The note after the top event being consumed gives the value of `consumesFromExternal` attribute of `MessageListener` annotation.
@@ -91,6 +99,7 @@ It may happen that, when focusing on a given process, a message is actually hand
 CancelInvoice! -> Ru{CancelRunner}
 	@Invoice[cancel]:
  	    :InvoiceCancelled! -> P{CustomerManagement}
+            :.
 ```
 
 In above example, `CustomerManagement` is another process of the domain (i.e. not an external system) which contains at least one listener consuming event `InvoiceCancelled`.
